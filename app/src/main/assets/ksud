@@ -1,0 +1,73 @@
+#!/system/bin/sh
+
+APP_DATA=/data/user_de/0/df.root
+CUSTOM="$APP_DATA/ksud.custom"
+MANAGER_CONFIG="$APP_DATA/root_manager.conf"
+MANAGER_PKG="auto"
+
+if [ -r "$MANAGER_CONFIG" ]; then
+    IFS= read -r MANAGER_PKG < "$MANAGER_CONFIG"
+fi
+
+# Whitelist package names before using them in filesystem patterns or commands.
+case "$MANAGER_PKG" in
+    auto|me.weishu.kernelsu|com.rifsxd.ksunext|com.resukisu.resukisu|com.sukisu.ultra|com.sukisu.nova|org.rouyashiki.yukisu|me.yuki.fina) ;;
+    *) exit 4 ;;
+esac
+
+# Resolve the selected manager first, even when a custom ksud is in use, so
+# the post-load handoff still opens the intended manager.
+if [ "$MANAGER_PKG" = "auto" ]; then
+    for pkg in \
+        me.weishu.kernelsu \
+        com.rifsxd.ksunext \
+        com.resukisu.resukisu \
+        com.sukisu.ultra \
+        com.sukisu.nova \
+        org.rouyashiki.yukisu \
+        me.yuki.fina; do
+        candidate=$(find /data/app -type f -path "*/${pkg}*/lib/arm64/libksud.so" 2>/dev/null | head -1)
+        if [ -n "$candidate" ]; then
+            MANAGER_PKG="$pkg"
+            AUTO_KSUD="$candidate"
+            break
+        fi
+    done
+fi
+
+KSUD=""
+if [ -x "$CUSTOM" ]; then
+    KSUD="$CUSTOM"
+elif [ -n "$AUTO_KSUD" ]; then
+    KSUD="$AUTO_KSUD"
+elif [ "$MANAGER_PKG" != "auto" ]; then
+    KSUD=$(find /data/app -type f -path "*/${MANAGER_PKG}*/lib/arm64/libksud.so" 2>/dev/null | head -1)
+else
+    KSUD=/data/adb/ksu/bin/ksud
+fi
+
+if [ -z "$KSUD" ] || [ ! -f "$KSUD" ] || [ ! -x "$KSUD" ]; then
+    exit 1
+fi
+
+KVER=$(uname -r | cut -d. -f1-2)
+AVER=$(uname -r | grep -o 'android[0-9]*')
+if [ -z "$KVER" ] || [ -z "$AVER" ]; then
+    exit 2
+fi
+
+"$KSUD" late-load --kmi "${AVER}-${KVER}"
+KSUD_RC=$?
+if [ "$KSUD_RC" -ne 0 ]; then
+    exit "$KSUD_RC"
+fi
+
+# Match Shark-en's handoff behavior: force-stop is best-effort; launch is the
+# meaningful result. A custom ksud can still be paired with the selected app.
+if [ -n "$MANAGER_PKG" ] && [ "$MANAGER_PKG" != "auto" ]; then
+    am force-stop "$MANAGER_PKG" >/dev/null 2>&1 || true
+    monkey -p "$MANAGER_PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+    exit $?
+fi
+
+exit 0

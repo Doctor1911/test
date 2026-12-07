@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <queries>
+        <package android:name="me.weishu.kernelsu" />
+        <package android:name="com.rifsxd.ksunext" />
+        <package android:name="com.resukisu.resukisu" />
+        <package android:name="com.sukisu.ultra" />
+        <package android:name="com.sukisu.nova" />
+        <package android:name="org.rouyashiki.yukisu" />
+        <package android:name="me.yuki.fina" />
+    </queries>
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application
+        android:label="DirtyFrag Android Root"
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:theme="@style/Theme.DirtyFrag">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+    </application>
+</manifest>

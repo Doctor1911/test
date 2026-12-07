@@ -1,0 +1,85 @@
+name: DirtyFrag Android CI Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "APK versionName"
+        required: true
+        default: "3.0-experimental"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build release APK (arm64-v8a)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+          accept-android-sdk-licenses: true
+
+      - name: Install Android build components
+        run: |
+          sdkmanager --install \
+            "platforms;android-36" \
+            "build-tools;35.0.0" \
+            "ndk;28.2.13676358" \
+            "cmake;3.22.1"
+
+      - name: Build release APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon \
+            -PversionName="${{ inputs.version_name }}" \
+            :app:assembleRelease
+
+      - name: Verify APK and native ABI
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/dirtyfrag.apk"
+          test -s "$APK"
+          python3 - "$APK" <<'PYVERIFY'
+          import sys, zipfile
+          apk = sys.argv[1]
+          member = "lib/arm64-v8a/libexp.so"
+          with zipfile.ZipFile(apk) as z:
+              names = set(z.namelist())
+              if member not in names:
+                  raise SystemExit(f"ERROR: {member} is missing from APK")
+              data = z.read(member)
+          if len(data) < 20 or data[:4] != b"\x7fELF":
+              raise SystemExit("ERROR: libexp.so is not an ELF binary")
+          elf_class = data[4]
+          endian = "little" if data[5] == 1 else "big"
+          machine = int.from_bytes(data[18:20], endian)
+          if elf_class != 2 or machine != 183:
+              raise SystemExit(f"ERROR: unexpected ELF class/machine: {elf_class}/{machine}")
+          print(f"OK: {member} is ELF64 AArch64 ({len(data)} bytes)")
+          print(f"OK: APK artifact is {apk}")
+          PYVERIFY
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DirtyFrag-Release-arm64-v8a
+          path: app/build/outputs/apk/release/dirtyfrag.apk
+          if-no-files-found: error
+          retention-days: 14
