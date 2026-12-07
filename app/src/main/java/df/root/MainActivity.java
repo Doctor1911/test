@@ -635,10 +635,10 @@ public class MainActivity extends AppCompatActivity implements IReporter {
     private void runExploit() {
         try {
             int rc = ExploitRunner.run(this, this);
-            String msg = rc == 0 ? "DirtyFrag Android Root: SUCCESS"
-                       : rc == 1 ? "FAILED: ksud exited with error"
-                       : rc == 2 ? "FAILED: check logs"
-                       : "FAILED: failed to patch files";
+            String msg = rc == 0 ? "DirtyFrag Android Root: SUCCESS / THÀNH CÔNG"
+                       : rc == 1 ? "FAILED: ksud exited with error / ksud thoát với lỗi"
+                       : rc == 2 ? "FAILED: check logs / hãy kiểm tra nhật ký"
+                       : "FAILED: failed to patch files / không thể vá tệp";
             mMain.post(() -> Toast.makeText(this, msg, Toast.LENGTH_LONG).show());
         } catch (Exception e) {
             Log.e(TAG, "exploit exception", e);

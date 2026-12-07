@@ -15,6 +15,19 @@ case "$MANAGER_PKG" in
     *) exit 4 ;;
 esac
 
+# Persistent, bilingual diagnostics. Keep this file inside the app's private data.
+LOG="$APP_DATA/ksud-diagnostics.log"
+ umask 077
+: > "$LOG" 2>/dev/null || exit 5
+exec >> "$LOG" 2>&1
+log() { printf '%s\n' "$*"; }
+log "=== ksud diagnostics / chẩn đoán ksud ==="
+log "timestamp / thời điểm: $(date 2>/dev/null || echo unavailable)"
+log "selected manager / root manager đã chọn: $MANAGER_PKG"
+log "kernel / nhân hệ điều hành: $(uname -a 2>&1)"
+log "Android SDK: $(getprop ro.build.version.sdk 2>/dev/null)"
+log "Android release / phiên bản Android: $(getprop ro.build.version.release 2>/dev/null)"
+
 # Resolve the selected manager first, even when a custom ksud is in use, so
 # the post-load handoff still opens the intended manager.
 if [ "$MANAGER_PKG" = "auto" ]; then
@@ -47,17 +60,30 @@ else
 fi
 
 if [ -z "$KSUD" ] || [ ! -f "$KSUD" ] || [ ! -x "$KSUD" ]; then
+    log "ERROR / LỖI: ksud missing, not a file, or not executable / không tồn tại hoặc không có quyền thực thi"
+    log "resolved path / đường dẫn đã tìm: ${KSUD:-<empty>}"
     exit 1
 fi
 
+log "resolved ksud path / đường dẫn ksud: $KSUD"
+log "file metadata / thông tin tệp: $(ls -l "$KSUD" 2>&1)"
+if [ "$MANAGER_PKG" != "auto" ]; then
+    log "manager package version / phiên bản ứng dụng manager: $(dumpsys package "$MANAGER_PKG" 2>/dev/null | grep -m 1 'versionName=' || echo unavailable)"
+fi
 KVER=$(uname -r | cut -d. -f1-2)
 AVER=$(uname -r | grep -o 'android[0-9]*')
 if [ -z "$KVER" ] || [ -z "$AVER" ]; then
+    log "ERROR / LỖI: could not derive Android KMI from uname / không xác định được KMI từ uname"
+    log "kernel release / phiên bản kernel: $(uname -r 2>&1)"
     exit 2
 fi
-
-"$KSUD" late-load --kmi "${AVER}-${KVER}"
+KMI="${AVER}-${KVER}"
+log "ksud command / lệnh ksud: $KSUD late-load --kmi $KMI"
+log "--- ksud stdout + stderr / đầu ra ksud ---"
+"$KSUD" late-load --kmi "$KMI"
 KSUD_RC=$?
+log "--- end ksud output / kết thúc đầu ra ksud ---"
+log "ksud exit code / mã thoát ksud: $KSUD_RC"
 if [ "$KSUD_RC" -ne 0 ]; then
     exit "$KSUD_RC"
 fi

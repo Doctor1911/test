@@ -175,3 +175,14 @@ binary before uploading the APK. A successful build verifies packaging and
 architecture only; it does not establish that the exploit or bundled kernel
 modules are compatible with a particular device. Test only on devices you own
 or are authorized to assess.
+
+
+## ksud diagnostics / Chẩn đoán ksud (bilingual)
+
+After an exploit attempt, the app now appends a private diagnostic section to the run log. It records the selected manager, Android/kernel versions, resolved `ksud` path, file metadata, manager package version when available, the exact `late-load --kmi` invocation, captured `ksud` stdout/stderr, and the exit code. The diagnostic file is stored in the app-private data directory as `ksud-diagnostics.log` and is copied into the in-app run log after the native routine returns. Labels are English/Vietnamese.
+
+Sau mỗi lần chạy, ứng dụng bổ sung phần nhật ký chẩn đoán song ngữ: Root Manager được chọn, phiên bản Android/kernel, đường dẫn `ksud`, thông tin tệp, phiên bản ứng dụng Manager (nếu đọc được), lệnh `late-load --kmi`, stdout/stderr và mã thoát. Nhật ký được lưu trong thư mục dữ liệu riêng của ứng dụng (`ksud-diagnostics.log`) và hiển thị trong log của ứng dụng.
+
+This change improves observability only; it does not change the exploit payload or claim that a failed `ksud` invocation is safe to retry. Review the device-specific output before another attempt.
+
+Thay đổi này chỉ cải thiện khả năng chẩn đoán, không thay đổi payload exploit và không có nghĩa là có thể chạy lại an toàn khi `ksud` thất bại. Hãy kiểm tra log cụ thể của thiết bị trước khi thử lại.
