@@ -17,9 +17,17 @@ esac
 
 # Persistent, bilingual diagnostics. Keep this file inside the app's private data.
 LOG="$APP_DATA/ksud-diagnostics.log"
- umask 077
-: > "$LOG" 2>/dev/null || exit 5
-exec >> "$LOG" 2>&1
+# ExploitRunner creates this file as the app UID before the privileged helper
+# starts. Append to that existing inode so ownership/SELinux labeling remain
+# readable by the app when it collects the diagnostics afterward.
+if [ ! -f "$LOG" ]; then
+    echo "ERROR / LỖI: app-owned diagnostics file was not prepared / ứng dụng chưa tạo tệp nhật ký" >&2
+    exit 5
+fi
+if ! exec >> "$LOG" 2>&1; then
+    echo "ERROR / LỖI: cannot append to diagnostics file / không thể ghi nối nhật ký" >&2
+    exit 5
+fi
 log() { printf '%s\n' "$*"; }
 log "=== ksud diagnostics / chẩn đoán ksud ==="
 log "timestamp / thời điểm: $(date 2>/dev/null || echo unavailable)"
